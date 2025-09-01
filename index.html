@@ -347,6 +347,8 @@ class CountdownTimer {
     this.isCompleted = false;
     this.notificationSent = false;
     this.lastUpdateTime = null;
+    this.tapCount = 0;
+    this.tapTimeout = null;
     
     this.elements = {
       timerView: document.getElementById('timerView'),
@@ -428,16 +430,30 @@ class CountdownTimer {
       }
     });
     
-    // Capture any clicks on timer view and redirect focus instantly
-    this.elements.timerView.addEventListener('mousedown', (e) => {
+    // Capture interactions on timer view and redirect focus instantly
+    const captureFocus = (e) => {
       e.preventDefault();
       this.elements.focusCapture.focus();
-    });
-    
+    };
+
+    this.elements.timerView.addEventListener('mousedown', captureFocus);
+    this.elements.timerView.addEventListener('touchstart', captureFocus);
+
     this.elements.timerView.addEventListener('click', (e) => {
       if (e.target !== this.elements.settingsOverlay) {
-        e.preventDefault();
-        this.elements.focusCapture.focus();
+        captureFocus(e);
+
+        if (this.isTouchDevice()) {
+          this.tapCount++;
+          clearTimeout(this.tapTimeout);
+          this.tapTimeout = setTimeout(() => {
+            this.tapCount = 0;
+          }, 2000);
+          if (this.tapCount >= 5) {
+            this.tapCount = 0;
+            this.showSettings();
+          }
+        }
       }
     });
     
@@ -448,6 +464,20 @@ class CountdownTimer {
         this.updateDisplay();
       }
     });
+  }
+
+  isTouchDevice() {
+    return ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  }
+
+  updateSettingsHint() {
+    if (!this.elements.settingsHint) return;
+    if (this.isTouchDevice()) {
+      this.elements.settingsHint.textContent = 'Tap 5 times to open settings';
+    } else {
+      this.elements.settingsHint.textContent = 'Press ESC to open settings';
+    }
+    this.elements.settingsHint.style.display = 'block';
   }
   
   async requestNotificationPermission() {
@@ -683,7 +713,9 @@ class CountdownTimer {
     // Set label
     this.elements.countdownLabel.textContent = this.config.countdownText;
     this.elements.countdownLabel.style.display = this.config.countdownText ? 'block' : 'none';
-    
+
+    this.updateSettingsHint();
+
     // Apply styles after creating new element
     this.applyStyles();
     
